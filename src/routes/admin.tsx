@@ -69,6 +69,7 @@ function AdminPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [loginFeedback, setLoginFeedback] = useState<string | null>(null);
   const [listings, setListings] = useState<AdminListing[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- relation rows are selected dynamically by the admin queue.
@@ -210,31 +211,54 @@ function AdminPage() {
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isVilaShopAdminEmail(email)) {
-      toast.error(`A administração está reservada a ${VILASHOP_ADMIN_EMAIL}.`);
+    setLoginFeedback(null);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isVilaShopAdminEmail(normalizedEmail)) {
+      const message = `Use a conta administrativa ${VILASHOP_ADMIN_EMAIL}.`;
+      setLoginFeedback(message);
+      toast.error(message);
       return;
     }
+    if (!password) {
+      setLoginFeedback("Introduza a palavra-passe da conta administrativa.");
+      return;
+    }
+
     setBusy(true);
+    setLoginFeedback("A contactar o serviço de autenticação…");
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
+      const authRequest = supabase.auth.signInWithPassword({
+        email: normalizedEmail,
         password,
       });
+      const timeout = new Promise<never>((_, reject) => {
+        window.setTimeout(() => reject(new Error("AUTH_REQUEST_TIMEOUT")), 20000);
+      });
+      const { error } = await Promise.race([authRequest, timeout]);
       if (error) {
-        toast.error("Não foi possível entrar. Confirme o email e a palavra-passe.");
+        const message = "Não foi possível entrar. Verifique o email e a palavra-passe e tente novamente.";
+        setLoginFeedback(message);
+        toast.error(message);
         return;
       }
+
+      setLoginFeedback("Credenciais aceites. A verificar as permissões administrativas…");
       const authorised = await verifyAdmin();
       if (authorised) {
+        setLoginFeedback("Acesso administrativo confirmado.");
         toast.success("Acesso administrativo confirmado.");
       } else {
-        toast.error(
-          "A sessão foi iniciada, mas esta conta ainda não tem autorização administrativa. Confirme se o email foi confirmado e se a conta é info.parrotdesign@gmail.com.",
-        );
+        const message = "A sessão foi iniciada, mas a conta não tem autorização administrativa ou o email ainda não foi confirmado.";
+        setLoginFeedback(message);
+        toast.error(message);
       }
     } catch (error) {
       console.error("Falha ao iniciar sessão administrativa.", error);
-      toast.error("Não foi possível contactar o serviço de autenticação. Tente novamente.");
+      const message = error instanceof Error && error.message === "AUTH_REQUEST_TIMEOUT"
+        ? "O serviço de autenticação não respondeu em 20 segundos. Verifique a ligação e tente novamente."
+        : "Não foi possível contactar o serviço de autenticação. Tente novamente.";
+      setLoginFeedback(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -357,6 +381,11 @@ function AdminPage() {
           {signedInEmail && (
             <p className="mt-3 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
               A conta {signedInEmail} não tem permissões de administração.
+            </p>
+          )}
+          {loginFeedback && (
+            <p role="status" aria-live="polite" className="mt-4 rounded-lg border bg-muted p-3 text-sm text-foreground">
+              {loginFeedback}
             </p>
           )}
           <form className="mt-6 grid gap-4" onSubmit={submitLogin}>
