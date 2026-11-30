@@ -347,35 +347,6 @@ function AdminPage() {
     }
   }
 
-  async function recoverAdminPassword() {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!isVilaShopAdminEmail(normalizedEmail)) {
-      setLoginFeedback(`A recuperação está reservada a ${VILASHOP_ADMIN_EMAIL}.`);
-      return;
-    }
-    setBusy(true);
-    setLoginFeedback("A solicitar recuperação da palavra-passe…");
-    try {
-      const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-        redirectTo: `${window.location.origin}/admin`,
-      });
-      if (error) {
-        console.error("Falha ao solicitar recuperação da palavra-passe administrativa.", {
-          message: error.message,
-        });
-        setLoginFeedback("Não foi possível enviar a recuperação. Tente novamente mais tarde.");
-        toast.error("Falha ao solicitar recuperação.");
-        return;
-      }
-      setLoginFeedback(`Enviámos instruções de recuperação para ${VILASHOP_ADMIN_EMAIL}. Verifique também o spam.`);
-      toast.success("Email de recuperação solicitado.");
-    } catch (error) {
-      console.error("Erro na recuperação da palavra-passe administrativa.", error);
-      setLoginFeedback("Não foi possível contactar o serviço de autenticação.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   if (checking) {
     return (
@@ -439,15 +410,6 @@ function AdminPage() {
             </div>
             <Button type="submit" disabled={busy} className="w-full">
               {busy ? "A verificar…" : "Entrar na administração"}
-            </Button>
-            <Button
-              type="button"
-              variant="link"
-              className="w-full"
-              disabled={busy}
-              onClick={() => void recoverAdminPassword()}
-            >
-              Esqueci-me da palavra-passe
             </Button>
           </form>
           <Link
