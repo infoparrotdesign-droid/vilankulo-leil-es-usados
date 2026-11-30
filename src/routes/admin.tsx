@@ -160,6 +160,7 @@ function AdminPage() {
     try {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) {
+        setLoginFeedback("A sessão foi iniciada, mas o Supabase não conseguiu identificar o utilizador autenticado. Termine a sessão, actualize a página e entre novamente.");
         setSignedInEmail(null);
         setIsAdmin(false);
         setListings([]);
@@ -171,7 +172,19 @@ function AdminPage() {
       }
 
       setSignedInEmail(userData.user.email ?? null);
+      if (!userData.user.email_confirmed_at) {
+        setLoginFeedback("O email desta sessão ainda não está confirmado no serviço de autenticação. Confirme o email da conta e volte a entrar.");
+        setIsAdmin(false);
+        setListings([]);
+        setReports([]);
+        setSales([]);
+        setDisputes([]);
+        setMessageFlags([]);
+        return false;
+      }
+
       if (!isVilaShopAdminEmail(userData.user.email)) {
+        setLoginFeedback("A sessão está autenticada com um email diferente do administrador configurado. Termine a sessão e entre com o email administrativo.");
         setIsAdmin(false);
         setListings([]);
         setReports([]);
@@ -183,6 +196,9 @@ function AdminPage() {
 
       const { data, error } = await adminDatabase.rpc("is_vilashop_admin");
       if (error || data !== true) {
+        setLoginFeedback(error
+          ? "O email e a sessão foram reconhecidos, mas a consulta de autorização administrativa falhou. O problema está na chamada à função de validação do Supabase."
+          : "O email e a sessão foram reconhecidos, mas esta base de dados não reconheceu o registo administrativo desta conta.");
         setIsAdmin(false);
         setListings([]);
         setReports([]);
@@ -319,9 +335,7 @@ function AdminPage() {
         setLoginFeedback("Acesso administrativo confirmado.");
         toast.success("Acesso administrativo confirmado.");
       } else {
-        const message = "A sessão foi iniciada, mas a conta não tem autorização administrativa ou o email ainda não foi confirmado.";
-        setLoginFeedback(message);
-        toast.error(message);
+        toast.error("A validação administrativa falhou. Consulte a mensagem detalhada apresentada no formulário.");
       }
     } catch (error) {
       console.error("Falha ao iniciar sessão administrativa.", error);
