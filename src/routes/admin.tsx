@@ -397,11 +397,6 @@ function AdminPage() {
               {busy ? "A enviar link…" : "Enviar link de acesso"}
             </Button>
           </form>
-          {loginFeedback && (
-            <p role="status" aria-live="polite" className="mt-3 rounded-lg border bg-muted p-3 text-sm">
-              {loginFeedback}
-            </p>
-          )}
           <Link
             to="/"
             className="mt-5 inline-flex text-sm text-muted-foreground hover:text-foreground"
