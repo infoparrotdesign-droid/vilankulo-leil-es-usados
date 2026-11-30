@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2, Clock3, LogOut, RefreshCw, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { createClient } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -155,12 +156,27 @@ function AdminPage() {
     );
   }, []);
 
-  const verifyAdmin = useCallback(async (): Promise<boolean> => {
+  const verifyAdmin = useCallback(async (providedAccessToken?: string): Promise<boolean> => {
     setChecking(true);
     try {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = providedAccessToken ?? sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        setLoginFeedback("Não foi possível obter um token válido da sessão. Termine a sessão e entre novamente.");
+        setSignedInEmail(null);
+        setIsAdmin(false);
+        setListings([]);
+        setReports([]);
+        setSales([]);
+        setDisputes([]);
+        setMessageFlags([]);
+        return false;
+      }
+
+      // Validate the exact token returned by sign-in against Supabase Auth.
+      const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
       if (userError || !userData.user) {
-        setLoginFeedback("A sessão foi iniciada, mas o Supabase não conseguiu identificar o utilizador autenticado. Termine a sessão, actualize a página e entre novamente.");
+        setLoginFeedback("O Supabase não validou a identidade desta sessão. Termine a sessão e entre novamente.");
         setSignedInEmail(null);
         setIsAdmin(false);
         setListings([]);
@@ -172,19 +188,8 @@ function AdminPage() {
       }
 
       setSignedInEmail(userData.user.email ?? null);
-      if (!userData.user.email_confirmed_at) {
-        setLoginFeedback("O email desta sessão ainda não está confirmado no serviço de autenticação. Confirme o email da conta e volte a entrar.");
-        setIsAdmin(false);
-        setListings([]);
-        setReports([]);
-        setSales([]);
-        setDisputes([]);
-        setMessageFlags([]);
-        return false;
-      }
-
       if (!isVilaShopAdminEmail(userData.user.email)) {
-        setLoginFeedback("A sessão está autenticada com um email diferente do administrador configurado. Termine a sessão e entre com o email administrativo.");
+        setLoginFeedback("Esta sessão pertence a outro email. O painel só aceita info.parrotdesign@gmail.com.");
         setIsAdmin(false);
         setListings([]);
         setReports([]);
@@ -194,11 +199,49 @@ function AdminPage() {
         return false;
       }
 
-      const { data, error } = await adminDatabase.rpc("is_vilashop_admin");
+      // Use an isolated, non-persistent client with the verified user's JWT explicitly
+      // attached. This avoids relying on Lovable Preview's brokered session storage
+      // when PostgREST evaluates auth.uid() inside is_vilashop_admin().
+      const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"];
+      const publishableKey =
+        import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"];
+      if (!supabaseUrl || !publishableKey) {
+        setLoginFeedback("A configuração do serviço de dados está incompleta no Preview.");
+        setIsAdmin(false);
+        setListings([]);
+        setReports([]);
+        setSales([]);
+        setDisputes([]);
+        setMessageFlags([]);
+        return false;
+      }
+
+      const verificationClient = createClient(supabaseUrl, publishableKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        global: {
+          fetch: (input, init) => {
+            const headers = new Headers(
+              typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+            );
+            if (init?.headers) new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+            headers.set("apikey", publishableKey);
+            headers.set("Authorization", `Bearer ${accessToken}`);
+            return fetch(input, { ...init, headers });
+          },
+        },
+      });
+      const { data, error } = await verificationClient.rpc("is_vilashop_admin");
       if (error || data !== true) {
+        console.error("VilaShop admin authorization check failed.", {
+          code: error?.code,
+          message: error?.message,
+          details: error?.details,
+          hint: error?.hint,
+          result: data,
+        });
         setLoginFeedback(error
-          ? "O email e a sessão foram reconhecidos, mas a consulta de autorização administrativa falhou. O problema está na chamada à função de validação do Supabase."
-          : "O email e a sessão foram reconhecidos, mas esta base de dados não reconheceu o registo administrativo desta conta.");
+          ? "O Supabase recebeu a sessão, mas rejeitou a consulta de autorização administrativa. Verifique a configuração da função is_vilashop_admin."
+          : "O Supabase confirmou o email, mas esta conta não tem autorização administrativa nesta base de dados.");
         setIsAdmin(false);
         setListings([]);
         setReports([]);
@@ -321,7 +364,7 @@ function AdminPage() {
       const timeout = new Promise<never>((_, reject) => {
         window.setTimeout(() => reject(new Error("AUTH_REQUEST_TIMEOUT")), 20000);
       });
-      const { error } = await Promise.race([authRequest, timeout]);
+      const { data: authData, error } = await Promise.race([authRequest, timeout]);
       if (error) {
         const message = "Não foi possível entrar. Verifique o email e a palavra-passe e tente novamente.";
         setLoginFeedback(message);
@@ -330,7 +373,7 @@ function AdminPage() {
       }
 
       setLoginFeedback("Credenciais aceites. A verificar as permissões administrativas…");
-      const authorised = await verifyAdmin();
+      const authorised = await verifyAdmin(authData.session?.access_token);
       if (authorised) {
         setLoginFeedback("Acesso administrativo confirmado.");
         toast.success("Acesso administrativo confirmado.");
