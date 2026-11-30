@@ -215,22 +215,28 @@ function AdminPage() {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password,
-    });
-    setBusy(false);
-    if (error) {
-      toast.error("Não foi possível entrar. Confirme o email e a palavra-passe.");
-      return;
-    }
-    const authorised = await verifyAdmin();
-    if (authorised) {
-      toast.success("Acesso administrativo confirmado.");
-    } else {
-      toast.error(
-        "A sessão foi iniciada, mas esta conta ainda não tem autorização administrativa. Confirme o email e a atribuição do perfil de administrador.",
-      );
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      if (error) {
+        toast.error("Não foi possível entrar. Confirme o email e a palavra-passe.");
+        return;
+      }
+      const authorised = await verifyAdmin();
+      if (authorised) {
+        toast.success("Acesso administrativo confirmado.");
+      } else {
+        toast.error(
+          "A sessão foi iniciada, mas esta conta ainda não tem autorização administrativa. Confirme se o email foi confirmado e se a conta é info.parrotdesign@gmail.com.",
+        );
+      }
+    } catch (error) {
+      console.error("Falha ao iniciar sessão administrativa.", error);
+      toast.error("Não foi possível contactar o serviço de autenticação. Tente novamente.");
+    } finally {
+      setBusy(false);
     }
   }
 
