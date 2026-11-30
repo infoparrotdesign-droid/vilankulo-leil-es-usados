@@ -65,16 +65,11 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loginFeedback, setLoginFeedback] = useState<string | null>(null);
-  const [recoveryMode, setRecoveryMode] = useState(false);
-  const [recoveryPassword, setRecoveryPassword] = useState("");
-  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState("");
-  const [recoveryFeedback, setRecoveryFeedback] = useState<string | null>(null);
   const [listings, setListings] = useState<AdminListing[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- relation rows are selected dynamically by the admin queue.
@@ -301,73 +296,6 @@ function AdminPage() {
     void verifyAdmin();
   }, [verifyAdmin]);
 
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setRecoveryMode(true);
-        setRecoveryFeedback("Defina uma nova palavra-passe para a conta administrativa.");
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  async function requestPasswordRecovery() {
-    setBusy(true);
-    setRecoveryFeedback("A enviar o link de recuperação para " + VILASHOP_ADMIN_EMAIL + "…");
-    try {
-      const redirectTo = `${window.location.origin}/admin`;
-      const { error } = await supabase.auth.resetPasswordForEmail(VILASHOP_ADMIN_EMAIL, { redirectTo });
-      if (error) {
-        setRecoveryFeedback("Não foi possível enviar o link. " + error.message);
-        return;
-      }
-      setRecoveryFeedback("Se o serviço aceitar o pedido, receberá um link de recuperação em " + VILASHOP_ADMIN_EMAIL + ". Verifique também a pasta de spam.");
-    } catch (error) {
-      console.error("Falha ao solicitar recuperação da palavra-passe.", error);
-      setRecoveryFeedback("Não foi possível contactar o serviço de recuperação. Tente novamente.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitNewPassword(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (recoveryPassword.length < 8) {
-      setRecoveryFeedback("A nova palavra-passe deve ter pelo menos 8 caracteres.");
-      return;
-    }
-    if (recoveryPassword !== recoveryPasswordConfirm) {
-      setRecoveryFeedback("As palavras-passe não coincidem.");
-      return;
-    }
-    setBusy(true);
-    setRecoveryFeedback("A actualizar a palavra-passe…");
-    try {
-      const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
-      if (error) {
-        setRecoveryFeedback("Não foi possível actualizar a palavra-passe. " + error.message);
-        return;
-      }
-      setPassword("");
-      setRecoveryPassword("");
-      setRecoveryPasswordConfirm("");
-      setRecoveryMode(false);
-      setRecoveryFeedback("Palavra-passe actualizada. A verificar o acesso administrativo…");
-      const authorised = await verifyAdmin();
-      if (authorised) {
-        setRecoveryFeedback("Palavra-passe actualizada e acesso administrativo confirmado.");
-      } else {
-        setRecoveryFeedback("Palavra-passe actualizada. Entre novamente com a nova palavra-passe.");
-        await supabase.auth.signOut();
-      }
-    } catch (error) {
-      console.error("Falha ao actualizar a palavra-passe.", error);
-      setRecoveryFeedback("O link pode ter expirado ou ser inválido. Solicite um novo link de recuperação.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoginFeedback(null);
@@ -378,136 +306,43 @@ function AdminPage() {
       toast.error(message);
       return;
     }
-    if (!password) {
-      setLoginFeedback("Introduza a palavra-passe da conta administrativa.");
-      return;
-    }
 
     setBusy(true);
-    setLoginFeedback("A contactar o serviço de autenticação…");
+    setLoginFeedback("A enviar um link seguro para a caixa de entrada…");
     try {
-      const authRequest = supabase.auth.signInWithPassword({
+      const redirectTo = `${window.location.origin}/admin`;
+      const authRequest = supabase.auth.signInWithOtp({
         email: normalizedEmail,
-        password,
+        options: {
+          emailRedirectTo: redirectTo,
+          shouldCreateUser: false,
+        },
       });
       const timeout = new Promise<never>((_, reject) => {
         window.setTimeout(() => reject(new Error("AUTH_REQUEST_TIMEOUT")), 20000);
       });
-      const { data: authData, error } = await Promise.race([authRequest, timeout]);
+      const { error } = await Promise.race([authRequest, timeout]);
       if (error) {
-        const message = "Não foi possível entrar. Verifique o email e a palavra-passe e tente novamente.";
-        setLoginFeedback(message);
-        toast.error(message);
+        console.error("Falha ao enviar link de acesso administrativo.", {
+          message: error.message,
+        });
+        setLoginFeedback("Não foi possível enviar o link de acesso. Confirme a configuração de email e tente novamente.");
+        toast.error("Não foi possível enviar o link de acesso.");
         return;
       }
 
-      setLoginFeedback("Credenciais aceites. A verificar as permissões administrativas…");
-      const authorised = await verifyAdmin(authData.session?.access_token);
-      if (authorised) {
-        setLoginFeedback("Acesso administrativo confirmado.");
-        toast.success("Acesso administrativo confirmado.");
-      } else {
-        toast.error("A validação administrativa falhou. Consulte a mensagem detalhada apresentada no formulário.");
-      }
+      setLoginFeedback(`Enviámos um link de acesso para ${VILASHOP_ADMIN_EMAIL}. Abra a mensagem na sua caixa de entrada e clique no link para entrar. Verifique também o spam.`);
+      toast.success("Link de acesso enviado para o email.");
     } catch (error) {
-      console.error("Falha ao iniciar sessão administrativa.", error);
-      const message = error instanceof Error && error.message === "AUTH_REQUEST_TIMEOUT"
-        ? "O serviço de autenticação não respondeu em 20 segundos. Verifique a ligação e tente novamente."
-        : "Não foi possível contactar o serviço de autenticação. Tente novamente.";
-      setLoginFeedback(message);
-      toast.error(message);
+      console.error("Falha ao solicitar acesso administrativo por email.", error);
+      setLoginFeedback(
+        error instanceof Error && error.message === "AUTH_REQUEST_TIMEOUT"
+          ? "O pedido demorou demasiado. Verifique a ligação e tente novamente."
+          : "Não foi possível contactar o serviço de autenticação. Tente novamente.",
+      );
     } finally {
       setBusy(false);
     }
-  }
-
-  async function signOut() {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      toast.error("Não foi possível terminar a sessão.");
-      return;
-    }
-    setSignedInEmail(null);
-    setIsAdmin(false);
-    setListings([]);
-    setReports([]);
-    setSales([]);
-    setDisputes([]);
-    setMessageFlags([]);
-    toast.success("Sessão terminada.");
-  }
-
-  async function runAdminAction(name: string, args: Record<string, unknown>, success: string) {
-    setBusy(true);
-    const { error } = await adminDatabase.rpc(name, args);
-    setBusy(false);
-    if (error) toast.error(error.message);
-    else {
-      toast.success(success);
-      await loadQueue();
-    }
-  }
-
-  async function reviewMessageFlag(
-    flagId: string,
-    reviewStatus: "under_review" | "resolved" | "dismissed",
-  ) {
-    setBusy(true);
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) {
-      setBusy(false);
-      toast.error("A sessão administrativa expirou. Entre novamente.");
-      return;
-    }
-    const { error } = await adminDatabase
-      .from("message_moderation_flags")
-      .update({
-        review_status: reviewStatus,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: userData.user.id,
-      })
-      .eq("id", flagId);
-    setBusy(false);
-    if (error) {
-      toast.error("Não foi possível actualizar a sinalização.");
-      return;
-    }
-    toast.success("Estado da mensagem sinalizada actualizado.");
-    await loadQueue();
-  }
-
-  async function moderate(listing: AdminListing, decision: "approve" | "reject" | "suspend") {
-    const reason = reasons[listing.id]?.trim() ?? "";
-    if (decision !== "approve" && !reason) {
-      toast.error("Indique o motivo da rejeição ou suspensão.");
-      return;
-    }
-
-    setBusy(true);
-    const { error } = await adminDatabase.rpc("admin_moderate_listing", {
-      _listing_id: listing.id,
-      _decision: decision,
-      _reason: reason || null,
-    });
-    setBusy(false);
-
-    if (error) {
-      toast.error(error.message || "Não foi possível guardar a decisão.");
-      return;
-    }
-
-    if (decision === "approve") {
-      toast.success(
-        "Anúncio aprovado. Será publicado quando terminar o período mínimo de observação.",
-      );
-    } else if (decision === "reject") {
-      toast.success("Anúncio rejeitado. O motivo ficou registado.");
-    } else {
-      toast.success("Anúncio suspenso. O motivo ficou registado.");
-    }
-
-    setReasons((current) => ({ ...current, [listing.id]: "" }));
-    await loadQueue();
   }
 
   if (checking) {
@@ -564,57 +399,28 @@ function AdminPage() {
               {loginFeedback}
             </p>
           )}
-          {recoveryMode ? (
-            <form className="mt-6 grid gap-4" onSubmit={submitNewPassword}>
-              <p className="text-sm text-muted-foreground">Recuperação da conta {VILASHOP_ADMIN_EMAIL}. Escolha uma nova palavra-passe.</p>
-              {recoveryFeedback && <p role="status" aria-live="polite" className="rounded-lg border bg-muted p-3 text-sm">{recoveryFeedback}</p>}
-              <div className="grid gap-2">
-                <Label htmlFor="admin-new-password">Nova palavra-passe</Label>
-                <Input id="admin-new-password" type="password" autoComplete="new-password" minLength={8} value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} required />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="admin-confirm-password">Confirmar nova palavra-passe</Label>
-                <Input id="admin-confirm-password" type="password" autoComplete="new-password" minLength={8} value={recoveryPasswordConfirm} onChange={(event) => setRecoveryPasswordConfirm(event.target.value)} required />
-              </div>
-              <Button type="submit" disabled={busy} className="w-full">{busy ? "A actualizar…" : "Guardar nova palavra-passe"}</Button>
-            </form>
-          ) : (
-            <>
           <form className="mt-6 grid gap-4" onSubmit={submitLogin}>
             <div className="grid gap-2">
               <Label htmlFor="admin-email">Email administrativo</Label>
               <Input
                 id="admin-email"
                 type="email"
-                autoComplete="username"
+                autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="admin-password">Palavra-passe</Label>
-              <Input
-                id="admin-password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                placeholder="info.parrotdesign@gmail.com"
                 required
               />
             </div>
             <Button type="submit" disabled={busy} className="w-full">
-              {busy ? "A entrar…" : "Entrar na administração"}
+              {busy ? "A enviar link…" : "Enviar link de acesso"}
             </Button>
           </form>
-          {!recoveryMode && (
-            <button type="button" disabled={busy} onClick={() => void requestPasswordRecovery()} className="mt-3 w-full text-left text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">
-              Esqueci-me da palavra-passe
-            </button>
+          {loginFeedback && (
+            <p role="status" aria-live="polite" className="mt-3 rounded-lg border bg-muted p-3 text-sm">
+              {loginFeedback}
+            </p>
           )}
-            </>
-          )}
-          {!recoveryMode && recoveryFeedback && <p role="status" aria-live="polite" className="mt-3 rounded-lg border bg-muted p-3 text-sm">{recoveryFeedback}</p>}
           <Link
             to="/"
             className="mt-5 inline-flex text-sm text-muted-foreground hover:text-foreground"
