@@ -8,6 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  VILASHOP_SUPABASE_PUBLISHABLE_KEY,
+  VILASHOP_SUPABASE_URL,
+} from "@/integrations/supabase/project-config";
 import { VILASHOP_ADMIN_EMAIL, isVilaShopAdminEmail } from "@/lib/vilashop-config";
 
 type AdminListing = {
@@ -220,9 +224,8 @@ function AdminPage() {
         // Use an isolated, non-persistent client with the verified user's JWT explicitly
         // attached. This avoids relying on Lovable Preview's brokered session storage
         // when PostgREST evaluates auth.uid() inside is_vilashop_admin().
-        const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"];
-        const publishableKey =
-          import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"];
+        const supabaseUrl = VILASHOP_SUPABASE_URL;
+        const publishableKey = VILASHOP_SUPABASE_PUBLISHABLE_KEY;
         if (!supabaseUrl || !publishableKey) {
           setLoginFeedback("A configuração do serviço de dados está incompleta no Preview.");
           setIsAdmin(false);
