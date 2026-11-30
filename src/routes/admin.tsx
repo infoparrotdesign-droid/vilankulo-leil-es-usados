@@ -160,9 +160,25 @@ function AdminPage() {
     async (providedAccessToken?: string): Promise<boolean> => {
       setChecking(true);
       try {
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        const accessToken = providedAccessToken ?? sessionData.session?.access_token;
-        if (sessionError || !accessToken) {
+        let accessToken = providedAccessToken;
+        if (!accessToken) {
+          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError) {
+            setLoginFeedback(
+              "Não foi possível recuperar a sessão guardada. Termine a sessão e entre novamente.",
+            );
+            setSignedInEmail(null);
+            setIsAdmin(false);
+            setListings([]);
+            setReports([]);
+            setSales([]);
+            setDisputes([]);
+            setMessageFlags([]);
+            return false;
+          }
+          accessToken = sessionData.session?.access_token;
+        }
+        if (!accessToken) {
           setLoginFeedback(
             "Não foi possível obter um token válido da sessão. Termine a sessão e entre novamente.",
           );
