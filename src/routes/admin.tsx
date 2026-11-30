@@ -70,6 +70,10 @@ function AdminPage() {
   const [checking, setChecking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loginFeedback, setLoginFeedback] = useState<string | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState("");
+  const [recoveryFeedback, setRecoveryFeedback] = useState<string | null>(null);
   const [listings, setListings] = useState<AdminListing[]>([]);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- relation rows are selected dynamically by the admin queue.
@@ -208,6 +212,73 @@ function AdminPage() {
   useEffect(() => {
     void verifyAdmin();
   }, [verifyAdmin]);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setRecoveryMode(true);
+        setRecoveryFeedback("Defina uma nova palavra-passe para a conta administrativa.");
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  async function requestPasswordRecovery() {
+    setBusy(true);
+    setRecoveryFeedback("A enviar o link de recuperação para " + VILASHOP_ADMIN_EMAIL + "…");
+    try {
+      const redirectTo = `${window.location.origin}/admin`;
+      const { error } = await supabase.auth.resetPasswordForEmail(VILASHOP_ADMIN_EMAIL, { redirectTo });
+      if (error) {
+        setRecoveryFeedback("Não foi possível enviar o link. " + error.message);
+        return;
+      }
+      setRecoveryFeedback("Se o serviço aceitar o pedido, receberá um link de recuperação em " + VILASHOP_ADMIN_EMAIL + ". Verifique também a pasta de spam.");
+    } catch (error) {
+      console.error("Falha ao solicitar recuperação da palavra-passe.", error);
+      setRecoveryFeedback("Não foi possível contactar o serviço de recuperação. Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitNewPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (recoveryPassword.length < 8) {
+      setRecoveryFeedback("A nova palavra-passe deve ter pelo menos 8 caracteres.");
+      return;
+    }
+    if (recoveryPassword !== recoveryPasswordConfirm) {
+      setRecoveryFeedback("As palavras-passe não coincidem.");
+      return;
+    }
+    setBusy(true);
+    setRecoveryFeedback("A actualizar a palavra-passe…");
+    try {
+      const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+      if (error) {
+        setRecoveryFeedback("Não foi possível actualizar a palavra-passe. " + error.message);
+        return;
+      }
+      setPassword("");
+      setRecoveryPassword("");
+      setRecoveryPasswordConfirm("");
+      setRecoveryMode(false);
+      setRecoveryFeedback("Palavra-passe actualizada. A verificar o acesso administrativo…");
+      const authorised = await verifyAdmin();
+      if (authorised) {
+        setRecoveryFeedback("Palavra-passe actualizada e acesso administrativo confirmado.");
+      } else {
+        setRecoveryFeedback("Palavra-passe actualizada. Entre novamente com a nova palavra-passe.");
+        await supabase.auth.signOut();
+      }
+    } catch (error) {
+      console.error("Falha ao actualizar a palavra-passe.", error);
+      setRecoveryFeedback("O link pode ter expirado ou ser inválido. Solicite um novo link de recuperação.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -388,6 +459,21 @@ function AdminPage() {
               {loginFeedback}
             </p>
           )}
+          {recoveryMode ? (
+            <form className="mt-6 grid gap-4" onSubmit={submitNewPassword}>
+              <p className="text-sm text-muted-foreground">Recuperação da conta {VILASHOP_ADMIN_EMAIL}. Escolha uma nova palavra-passe.</p>
+              {recoveryFeedback && <p role="status" aria-live="polite" className="rounded-lg border bg-muted p-3 text-sm">{recoveryFeedback}</p>}
+              <div className="grid gap-2">
+                <Label htmlFor="admin-new-password">Nova palavra-passe</Label>
+                <Input id="admin-new-password" type="password" autoComplete="new-password" minLength={8} value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} required />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="admin-confirm-password">Confirmar nova palavra-passe</Label>
+                <Input id="admin-confirm-password" type="password" autoComplete="new-password" minLength={8} value={recoveryPasswordConfirm} onChange={(event) => setRecoveryPasswordConfirm(event.target.value)} required />
+              </div>
+              <Button type="submit" disabled={busy} className="w-full">{busy ? "A actualizar…" : "Guardar nova palavra-passe"}</Button>
+            </form>
+          ) : (
           <form className="mt-6 grid gap-4" onSubmit={submitLogin}>
             <div className="grid gap-2">
               <Label htmlFor="admin-email">Email administrativo</Label>
@@ -415,6 +501,13 @@ function AdminPage() {
               {busy ? "A entrar…" : "Entrar na administração"}
             </Button>
           </form>
+          {!recoveryMode && (
+            <button type="button" disabled={busy} onClick={() => void requestPasswordRecovery()} className="mt-3 w-full text-left text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50">
+              Esqueci-me da palavra-passe
+            </button>
+          )}
+          )}
+          {!recoveryMode && recoveryFeedback && <p role="status" aria-live="polite" className="mt-3 rounded-lg border bg-muted p-3 text-sm">{recoveryFeedback}</p>}
           <Link
             to="/"
             className="mt-5 inline-flex text-sm text-muted-foreground hover:text-foreground"
