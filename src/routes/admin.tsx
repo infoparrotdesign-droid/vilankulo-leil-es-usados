@@ -68,7 +68,8 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminPage() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(VILASHOP_ADMIN_EMAIL);
+  const [password, setPassword] = useState("");
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -309,40 +310,68 @@ function AdminPage() {
       toast.error(message);
       return;
     }
+    if (!password) {
+      setLoginFeedback("Introduza a palavra-passe da conta administrativa.");
+      return;
+    }
 
     setBusy(true);
-    setLoginFeedback("A enviar um link seguro para a caixa de entrada…");
+    setLoginFeedback("A validar as credenciais…");
     try {
-      const redirectTo = `${window.location.origin}/admin`;
-      const authRequest = supabase.auth.signInWithOtp({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
-        options: {
-          emailRedirectTo: redirectTo,
-          shouldCreateUser: false,
-        },
+        password,
       });
-      const timeout = new Promise<never>((_, reject) => {
-        window.setTimeout(() => reject(new Error("AUTH_REQUEST_TIMEOUT")), 20000);
-      });
-      const { error } = await Promise.race([authRequest, timeout]);
-      if (error) {
-        console.error("Falha ao enviar link de acesso administrativo.", {
-          message: error.message,
+      if (error || !data.session?.access_token) {
+        console.error("Falha no login administrativo por palavra-passe.", {
+          message: error?.message ?? "Missing authenticated session",
         });
-        setLoginFeedback("Não foi possível enviar o link de acesso. Confirme a configuração de email e tente novamente.");
-        toast.error("Não foi possível enviar o link de acesso.");
+        setLoginFeedback(
+          "Não foi possível entrar. Verifique o email e a palavra-passe ou utilize a recuperação de palavra-passe.",
+        );
+        toast.error("Credenciais inválidas ou acesso indisponível.");
         return;
       }
 
-      setLoginFeedback(`Enviámos um link de acesso para ${VILASHOP_ADMIN_EMAIL}. Abra a mensagem na sua caixa de entrada e clique no link para entrar. Verifique também o spam.`);
-      toast.success("Link de acesso enviado para o email.");
+      setPassword("");
+      const authorized = await verifyAdmin(data.session.access_token);
+      if (authorized) {
+        setLoginFeedback(null);
+        toast.success("Acesso administrativo confirmado.");
+      }
     } catch (error) {
-      console.error("Falha ao solicitar acesso administrativo por email.", error);
-      setLoginFeedback(
-        error instanceof Error && error.message === "AUTH_REQUEST_TIMEOUT"
-          ? "O pedido demorou demasiado. Verifique a ligação e tente novamente."
-          : "Não foi possível contactar o serviço de autenticação. Tente novamente.",
-      );
+      console.error("Falha ao iniciar sessão administrativa.", error);
+      setLoginFeedback("Não foi possível contactar o serviço de autenticação. Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverAdminPassword() {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isVilaShopAdminEmail(normalizedEmail)) {
+      setLoginFeedback(`A recuperação está reservada a ${VILASHOP_ADMIN_EMAIL}.`);
+      return;
+    }
+    setBusy(true);
+    setLoginFeedback("A solicitar recuperação da palavra-passe…");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: `${window.location.origin}/admin`,
+      });
+      if (error) {
+        console.error("Falha ao solicitar recuperação da palavra-passe administrativa.", {
+          message: error.message,
+        });
+        setLoginFeedback("Não foi possível enviar a recuperação. Tente novamente mais tarde.");
+        toast.error("Falha ao solicitar recuperação.");
+        return;
+      }
+      setLoginFeedback(`Enviámos instruções de recuperação para ${VILASHOP_ADMIN_EMAIL}. Verifique também o spam.`);
+      toast.success("Email de recuperação solicitado.");
+    } catch (error) {
+      console.error("Erro na recuperação da palavra-passe administrativa.", error);
+      setLoginFeedback("Não foi possível contactar o serviço de autenticação.");
     } finally {
       setBusy(false);
     }
@@ -389,15 +418,36 @@ function AdminPage() {
               <Input
                 id="admin-email"
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="info.parrotdesign@gmail.com"
                 required
               />
             </div>
+            <div className="grid gap-2">
+              <Label htmlFor="admin-password">Palavra-passe</Label>
+              <Input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Introduza a sua palavra-passe"
+                required
+              />
+            </div>
             <Button type="submit" disabled={busy} className="w-full">
-              {busy ? "A enviar link…" : "Enviar link de acesso"}
+              {busy ? "A verificar…" : "Entrar na administração"}
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              className="w-full"
+              disabled={busy}
+              onClick={() => void recoverAdminPassword()}
+            >
+              Esqueci-me da palavra-passe
             </Button>
           </form>
           <Link
