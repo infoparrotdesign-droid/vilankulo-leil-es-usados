@@ -493,6 +493,7 @@ function AdminPage() {
               <Button type="submit" disabled={busy} className="w-full">{busy ? "A actualizar…" : "Guardar nova palavra-passe"}</Button>
             </form>
           ) : (
+            <>
           <form className="mt-6 grid gap-4" onSubmit={submitLogin}>
             <div className="grid gap-2">
               <Label htmlFor="admin-email">Email administrativo</Label>
@@ -525,6 +526,7 @@ function AdminPage() {
               Esqueci-me da palavra-passe
             </button>
           )}
+            </>
           )}
           {!recoveryMode && recoveryFeedback && <p role="status" aria-live="polite" className="mt-3 rounded-lg border bg-muted p-3 text-sm">{recoveryFeedback}</p>}
           <Link
