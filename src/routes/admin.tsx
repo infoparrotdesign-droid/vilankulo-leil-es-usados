@@ -434,6 +434,25 @@ function AdminPage() {
     );
   }
 
+  if (recoveryMode) {
+    return (
+      <main className="min-h-screen bg-background px-4 py-10">
+        <section className="mx-auto w-full max-w-md rounded-xl border bg-card p-6 shadow-sm">
+          <Link to="/" className="text-sm font-semibold text-primary">VilaShop</Link>
+          <div className="mt-6 flex size-12 items-center justify-center rounded-xl bg-accent text-primary"><ShieldCheck className="size-6" /></div>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight">Definir nova palavra-passe</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Conta administrativa: {VILASHOP_ADMIN_EMAIL}</p>
+          {recoveryFeedback && <p role="status" aria-live="polite" className="mt-4 rounded-lg border bg-muted p-3 text-sm">{recoveryFeedback}</p>}
+          <form className="mt-6 grid gap-4" onSubmit={submitNewPassword}>
+            <div className="grid gap-2"><Label htmlFor="admin-new-password">Nova palavra-passe</Label><Input id="admin-new-password" type="password" autoComplete="new-password" minLength={8} value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} required /></div>
+            <div className="grid gap-2"><Label htmlFor="admin-confirm-password">Confirmar nova palavra-passe</Label><Input id="admin-confirm-password" type="password" autoComplete="new-password" minLength={8} value={recoveryPasswordConfirm} onChange={(event) => setRecoveryPasswordConfirm(event.target.value)} required /></div>
+            <Button type="submit" disabled={busy} className="w-full">{busy ? "A actualizar…" : "Guardar nova palavra-passe"}</Button>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
   if (!isAdmin) {
     return (
       <main className="min-h-screen bg-background px-4 py-10">
