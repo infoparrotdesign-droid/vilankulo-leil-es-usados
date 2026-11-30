@@ -962,7 +962,9 @@ function Marketplace() {
       });
       if (error) toast.error(error.message);
       else {
-        toast.success("Pedido criado. Acompanhe o pagamento e a entrega na sua área de comunidade.");
+        toast.success(
+          "Pedido criado. Acompanhe o pagamento e a entrega na sua área de comunidade.",
+        );
         setSelectedListing(null);
         window.location.href = "/conta";
       }
