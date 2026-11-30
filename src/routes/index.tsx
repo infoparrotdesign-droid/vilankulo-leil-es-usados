@@ -758,22 +758,28 @@ function Marketplace() {
       return;
     }
     setBusy(true);
-    const result = isFavorite
-      ? await communityDb
-          .from("listing_favorites")
-          .delete()
-          .eq("user_id", sessionUser.id)
-          .eq("listing_id", listing.id)
-      : await communityDb
-          .from("listing_favorites")
-          .insert({ user_id: sessionUser.id, listing_id: listing.id });
-    setBusy(false);
-    if (result.error) toast.error("Não foi possível actualizar os seus favoritos.");
-    else {
-      setIsFavorite(!isFavorite);
-      toast.success(
-        isFavorite ? "Artigo removido dos favoritos." : "Artigo guardado nos favoritos.",
-      );
+    try {
+      const result = isFavorite
+        ? await communityDb
+            .from("listing_favorites")
+            .delete()
+            .eq("user_id", sessionUser.id)
+            .eq("listing_id", listing.id)
+        : await communityDb
+            .from("listing_favorites")
+            .insert({ user_id: sessionUser.id, listing_id: listing.id });
+      if (result.error) toast.error("Não foi possível actualizar os seus favoritos.");
+      else {
+        setIsFavorite(!isFavorite);
+        toast.success(
+          isFavorite ? "Artigo removido dos favoritos." : "Artigo guardado nos favoritos.",
+        );
+      }
+    } catch (error) {
+      console.error("Could not update listing favorite", error);
+      toast.error("O serviço de favoritos está temporariamente indisponível. Tente novamente.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -797,22 +803,28 @@ function Marketplace() {
       return;
     }
     setBusy(true);
-    const result = isFollowingSeller
-      ? await communityDb
-          .from("seller_follows")
-          .delete()
-          .eq("follower_id", sessionUser.id)
-          .eq("seller_id", listing.seller_id)
-      : await communityDb
-          .from("seller_follows")
-          .insert({ follower_id: sessionUser.id, seller_id: listing.seller_id });
-    setBusy(false);
-    if (result.error) toast.error("Não foi possível actualizar os vendedores seguidos.");
-    else {
-      setIsFollowingSeller(!isFollowingSeller);
-      toast.success(
-        isFollowingSeller ? "Deixou de seguir este vendedor." : "Agora segue este vendedor.",
-      );
+    try {
+      const result = isFollowingSeller
+        ? await communityDb
+            .from("seller_follows")
+            .delete()
+            .eq("follower_id", sessionUser.id)
+            .eq("seller_id", listing.seller_id)
+        : await communityDb
+            .from("seller_follows")
+            .insert({ follower_id: sessionUser.id, seller_id: listing.seller_id });
+      if (result.error) toast.error("Não foi possível actualizar os vendedores seguidos.");
+      else {
+        setIsFollowingSeller(!isFollowingSeller);
+        toast.success(
+          isFollowingSeller ? "Deixou de seguir este vendedor." : "Agora segue este vendedor.",
+        );
+      }
+    } catch (error) {
+      console.error("Could not update seller follow", error);
+      toast.error("O serviço de vendedores seguidos está temporariamente indisponível.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -844,16 +856,22 @@ function Marketplace() {
       return;
     }
     setBusy(true);
-    const { error } = await communityDb.rpc("create_listing_offer", {
-      _listing_id: listing.id,
-      _amount: amount.data,
-      _message: message,
-    });
-    setBusy(false);
-    if (error) toast.error(error.message);
-    else {
-      toast.success("Proposta enviada ao vendedor.");
-      setSelectedListing(null);
+    try {
+      const { error } = await communityDb.rpc("create_listing_offer", {
+        _listing_id: listing.id,
+        _amount: amount.data,
+        _message: message,
+      });
+      if (error) toast.error(error.message);
+      else {
+        toast.success("Proposta enviada ao vendedor.");
+        setSelectedListing(null);
+      }
+    } catch (error) {
+      console.error("Could not submit listing offer", error);
+      toast.error("Não foi possível enviar a proposta. Verifique a ligação e tente novamente.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -886,17 +904,23 @@ function Marketplace() {
       return;
     }
     setBusy(true);
-    const { error } = await communityDb.from("listing_reports").insert({
-      listing_id: listing.id,
-      reporter_id: sessionUser.id,
-      reason,
-      details,
-    });
-    setBusy(false);
-    if (error) toast.error("Não foi possível enviar a denúncia.");
-    else {
-      toast.success("Denúncia enviada à equipa de moderação.");
-      setSelectedListing(null);
+    try {
+      const { error } = await communityDb.from("listing_reports").insert({
+        listing_id: listing.id,
+        reporter_id: sessionUser.id,
+        reason,
+        details,
+      });
+      if (error) toast.error("Não foi possível enviar a denúncia.");
+      else {
+        toast.success("Denúncia enviada à equipa de moderação.");
+        setSelectedListing(null);
+      }
+    } catch (error) {
+      console.error("Could not report listing", error);
+      toast.error("Não foi possível enviar a denúncia. Tente novamente.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -929,18 +953,24 @@ function Marketplace() {
       return;
     }
     setBusy(true);
-    const { error } = await communityDb.rpc("create_marketplace_sale_with_payment", {
-      _listing_id: listing.id,
-      _delivery_method: deliveryMethod,
-      _payment_method: paymentMethod,
-      _offer_id: null,
-    });
-    setBusy(false);
-    if (error) toast.error(error.message);
-    else {
-      toast.success("Pedido criado. Acompanhe o pagamento e a entrega na sua área de comunidade.");
-      setSelectedListing(null);
-      window.location.href = "/conta";
+    try {
+      const { error } = await communityDb.rpc("create_marketplace_sale_with_payment", {
+        _listing_id: listing.id,
+        _delivery_method: deliveryMethod,
+        _payment_method: paymentMethod,
+        _offer_id: null,
+      });
+      if (error) toast.error(error.message);
+      else {
+        toast.success("Pedido criado. Acompanhe o pagamento e a entrega na sua área de comunidade.");
+        setSelectedListing(null);
+        window.location.href = "/conta";
+      }
+    } catch (error) {
+      console.error("Could not start marketplace purchase", error);
+      toast.error("Não foi possível iniciar a compra. Verifique a ligação e tente novamente.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -1013,38 +1043,44 @@ function Marketplace() {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.rpc("place_bid", {
-      _listing_id: listing.id,
-      _amount: amount.data,
-    });
-    setBusy(false);
-    if (error)
-      toast.error(
-        error.message.includes("cover")
-          ? "O lance precisa ser superior ao valor atual."
-          : "Não foi possível aceitar esse lance.",
-      );
-    else {
-      toast.success("O seu lance foi registado.");
-      setSelectedListing(null);
-      const { data: updated } = await supabase
-        .from("listings")
-        .select(
-          "id, seller_id, title, description, category, item_condition, listing_type, price, highest_bid, photo_path, status",
-        )
-        .in("status", ["active", "ended"])
-        .order("created_at", { ascending: false })
-        .limit(48);
-      if (updated)
-        setLiveListings(
-          updated.flatMap((item) => {
-            const listing = toMarketplaceListing(
-              item,
-              liveListings.find((old) => old.id === item.id)?.imageUrl ?? null,
-            );
-            return listing ? [listing] : [];
-          }),
+    try {
+      const { error } = await supabase.rpc("place_bid", {
+        _listing_id: listing.id,
+        _amount: amount.data,
+      });
+      if (error)
+        toast.error(
+          error.message.includes("cover")
+            ? "O lance precisa ser superior ao valor atual."
+            : "Não foi possível aceitar esse lance.",
         );
+      else {
+        toast.success("O seu lance foi registado.");
+        setSelectedListing(null);
+        const { data: updated } = await supabase
+          .from("listings")
+          .select(
+            "id, seller_id, title, description, category, item_condition, listing_type, price, highest_bid, photo_path, status",
+          )
+          .in("status", ["active", "ended"])
+          .order("created_at", { ascending: false })
+          .limit(48);
+        if (updated)
+          setLiveListings(
+            updated.flatMap((item) => {
+              const refreshedListing = toMarketplaceListing(
+                item,
+                liveListings.find((old) => old.id === item.id)?.imageUrl ?? null,
+              );
+              return refreshedListing ? [refreshedListing] : [];
+            }),
+          );
+      }
+    } catch (error) {
+      console.error("Could not place auction bid", error);
+      toast.error("Não foi possível registar o lance. Verifique a ligação e tente novamente.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -1139,11 +1175,9 @@ function Marketplace() {
                 </Button>
               </>
             )}
-            {sessionUser && isVilaShopAdminEmail(sessionUser.email) && (
-              <Link to="/admin" className="market-account">
-                Painel Administrativo
-              </Link>
-            )}
+            <Link to="/admin" className="market-account">
+              Administração
+            </Link>
           </div>
         </div>
       </header>
