@@ -156,92 +156,117 @@ function AdminPage() {
     );
   }, []);
 
-  const verifyAdmin = useCallback(async (providedAccessToken?: string): Promise<boolean> => {
-    setChecking(true);
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const accessToken = providedAccessToken ?? sessionData.session?.access_token;
-      if (sessionError || !accessToken) {
-        setLoginFeedback("Não foi possível obter um token válido da sessão. Termine a sessão e entre novamente.");
-        setSignedInEmail(null);
-        setIsAdmin(false);
-        setListings([]);
-        setReports([]);
-        setSales([]);
-        setDisputes([]);
-        setMessageFlags([]);
-        return false;
-      }
+  const verifyAdmin = useCallback(
+    async (providedAccessToken?: string): Promise<boolean> => {
+      setChecking(true);
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const accessToken = providedAccessToken ?? sessionData.session?.access_token;
+        if (sessionError || !accessToken) {
+          setLoginFeedback(
+            "Não foi possível obter um token válido da sessão. Termine a sessão e entre novamente.",
+          );
+          setSignedInEmail(null);
+          setIsAdmin(false);
+          setListings([]);
+          setReports([]);
+          setSales([]);
+          setDisputes([]);
+          setMessageFlags([]);
+          return false;
+        }
 
-      // Validate the exact token returned by sign-in against Supabase Auth.
-      const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
-      if (userError || !userData.user) {
-        setLoginFeedback("O Supabase não validou a identidade desta sessão. Termine a sessão e entre novamente.");
-        setSignedInEmail(null);
-        setIsAdmin(false);
-        setListings([]);
-        setReports([]);
-        setSales([]);
-        setDisputes([]);
-        setMessageFlags([]);
-        return false;
-      }
+        // Validate the exact token returned by sign-in against Supabase Auth.
+        const { data: userData, error: userError } = await supabase.auth.getUser(accessToken);
+        if (userError || !userData.user) {
+          setLoginFeedback(
+            "O Supabase não validou a identidade desta sessão. Termine a sessão e entre novamente.",
+          );
+          setSignedInEmail(null);
+          setIsAdmin(false);
+          setListings([]);
+          setReports([]);
+          setSales([]);
+          setDisputes([]);
+          setMessageFlags([]);
+          return false;
+        }
 
-      setSignedInEmail(userData.user.email ?? null);
-      if (!isVilaShopAdminEmail(userData.user.email)) {
-        setLoginFeedback("Esta sessão pertence a outro email. O painel só aceita info.parrotdesign@gmail.com.");
-        setIsAdmin(false);
-        setListings([]);
-        setReports([]);
-        setSales([]);
-        setDisputes([]);
-        setMessageFlags([]);
-        return false;
-      }
+        setSignedInEmail(userData.user.email ?? null);
+        if (!isVilaShopAdminEmail(userData.user.email)) {
+          setLoginFeedback(
+            "Esta sessão pertence a outro email. O painel só aceita info.parrotdesign@gmail.com.",
+          );
+          setIsAdmin(false);
+          setListings([]);
+          setReports([]);
+          setSales([]);
+          setDisputes([]);
+          setMessageFlags([]);
+          return false;
+        }
 
-      // Use an isolated, non-persistent client with the verified user's JWT explicitly
-      // attached. This avoids relying on Lovable Preview's brokered session storage
-      // when PostgREST evaluates auth.uid() inside is_vilashop_admin().
-      const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"];
-      const publishableKey =
-        import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"];
-      if (!supabaseUrl || !publishableKey) {
-        setLoginFeedback("A configuração do serviço de dados está incompleta no Preview.");
-        setIsAdmin(false);
-        setListings([]);
-        setReports([]);
-        setSales([]);
-        setDisputes([]);
-        setMessageFlags([]);
-        return false;
-      }
+        // Use an isolated, non-persistent client with the verified user's JWT explicitly
+        // attached. This avoids relying on Lovable Preview's brokered session storage
+        // when PostgREST evaluates auth.uid() inside is_vilashop_admin().
+        const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"];
+        const publishableKey =
+          import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"];
+        if (!supabaseUrl || !publishableKey) {
+          setLoginFeedback("A configuração do serviço de dados está incompleta no Preview.");
+          setIsAdmin(false);
+          setListings([]);
+          setReports([]);
+          setSales([]);
+          setDisputes([]);
+          setMessageFlags([]);
+          return false;
+        }
 
-      const verificationClient = createClient(supabaseUrl, publishableKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-        global: {
-          fetch: (input, init) => {
-            const headers = new Headers(
-              typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
-            );
-            if (init?.headers) new Headers(init.headers).forEach((value, key) => headers.set(key, value));
-            headers.set("apikey", publishableKey);
-            headers.set("Authorization", `Bearer ${accessToken}`);
-            return fetch(input, { ...init, headers });
+        const verificationClient = createClient(supabaseUrl, publishableKey, {
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+          global: {
+            fetch: (input, init) => {
+              const headers = new Headers(
+                typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+              );
+              if (init?.headers) {
+                new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+              }
+              headers.set("apikey", publishableKey);
+              headers.set("Authorization", `Bearer ${accessToken}`);
+              return fetch(input, { ...init, headers });
+            },
           },
-        },
-      });
-      const { data, error } = await verificationClient.rpc("is_vilashop_admin");
-      if (error || data !== true) {
-        console.error("VilaShop admin authorization check failed.", {
-          code: error?.code,
-          message: error?.message,
-          details: error?.details,
-          hint: error?.hint,
-          result: data,
         });
-        setLoginFeedback(error
-          ? "O Supabase recebeu a sessão, mas rejeitou a consulta de autorização administrativa. Verifique a configuração da função is_vilashop_admin."
-          : "O Supabase confirmou o email, mas esta conta não tem autorização administrativa nesta base de dados.");
+        const { data, error } = await verificationClient.rpc("is_vilashop_admin");
+        if (error || data !== true) {
+          console.error("VilaShop admin authorization check failed.", {
+            code: error?.code,
+            message: error?.message,
+            details: error?.details,
+            hint: error?.hint,
+            result: data,
+          });
+          setLoginFeedback(
+            error
+              ? "O Supabase recebeu a sessão, mas rejeitou a consulta de autorização administrativa. Verifique a configuração da função is_vilashop_admin."
+              : "O Supabase confirmou o email, mas esta conta não tem autorização administrativa nesta base de dados.",
+          );
+          setIsAdmin(false);
+          setListings([]);
+          setReports([]);
+          setSales([]);
+          setDisputes([]);
+          setMessageFlags([]);
+          return false;
+        }
+
+        setIsAdmin(true);
+        await loadQueue();
+        return true;
+      } catch (error) {
+        console.error("Falha ao validar permissões administrativas.", error);
         setIsAdmin(false);
         setListings([]);
         setReports([]);
@@ -249,24 +274,12 @@ function AdminPage() {
         setDisputes([]);
         setMessageFlags([]);
         return false;
+      } finally {
+        setChecking(false);
       }
-
-      setIsAdmin(true);
-      await loadQueue();
-      return true;
-    } catch (error) {
-      console.error("Falha ao validar permissões administrativas.", error);
-      setIsAdmin(false);
-      setListings([]);
-      setReports([]);
-      setSales([]);
-      setDisputes([]);
-      setMessageFlags([]);
-      return false;
-    } finally {
-      setChecking(false);
-    }
-  }, [loadQueue]);
+    },
+    [loadQueue],
+  );
 
   useEffect(() => {
     void verifyAdmin();
