@@ -1,6 +1,14 @@
 name: VilaShop - Internal messaging SQL tests
 
 on:
+  push:
+    branches:
+      - vilashop/rebuild-foundation
+    paths:
+      - "supabase/migrations/20261126120000_vilashop_internal_messaging.sql"
+      - "supabase/tests/internal-messaging-setup.sql"
+      - "supabase/tests/internal-messaging.test.sql"
+      - ".github/workflows/vilashop-internal-messaging-test.yml"
   pull_request:
     branches:
       - vilashop/rebuild-foundation
