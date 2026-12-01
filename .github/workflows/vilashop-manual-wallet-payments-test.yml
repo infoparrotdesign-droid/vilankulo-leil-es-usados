@@ -12,6 +12,7 @@ on:
       - ".github/workflows/vilashop-manual-wallet-payments-test.yml"
   push:
     branches:
+      - vilashop/rebuild-foundation
       - vilashop/manual-wallet-payments-reconciled
     paths:
       - "supabase/migrations/20261126110000_fix_sale_financial_capture_trigger.sql"
