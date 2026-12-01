@@ -84,11 +84,11 @@ jobs:
           supabase link --project-ref "$SUPABASE_PROJECT_ID" --skip-pooler
 
       - name: Preview pending migrations over direct connection only
-        run: supabase db push --dry-run --remote="$SUPABASE_PROJECT_ID"
+        run: supabase db push --dry-run --include-all --remote="$SUPABASE_PROJECT_ID"
 
       - name: Apply pending migrations only when explicitly requested
         if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.apply_migrations == true) }}
-        run: supabase db push --yes --remote="$SUPABASE_PROJECT_ID"
+        run: supabase db push --yes --include-all --remote="$SUPABASE_PROJECT_ID"
 
       - name: Verify remote migration history
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_migrations == true }}
