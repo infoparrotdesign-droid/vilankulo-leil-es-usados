@@ -161,6 +161,11 @@ function AdminPage() {
 
   const verifyAdmin = useCallback(
     async (providedAccessToken?: string): Promise<boolean> => {
+      if (recoveryMode) {
+        setChecking(false);
+        setIsAdmin(false);
+        return false;
+      }
       setChecking(true);
       try {
         let accessToken = providedAccessToken;
@@ -298,13 +303,15 @@ function AdminPage() {
         setChecking(false);
       }
     },
-    [loadQueue],
+    [loadQueue, recoveryMode],
   );
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") {
         setRecoveryMode(true);
+        setIsAdmin(false);
+        setChecking(false);
         setLoginFeedback("Defina uma nova palavra-passe para a administração.");
       }
     });
@@ -399,12 +406,9 @@ function AdminPage() {
       setNewPassword("");
       setConfirmNewPassword("");
       setRecoveryMode(false);
-      setLoginFeedback("Palavra-passe actualizada. A validar o acesso administrativo…");
-      const authorized = await verifyAdmin();
-      if (authorized) {
-        setLoginFeedback(null);
-        toast.success("Palavra-passe actualizada e acesso administrativo confirmado.");
-      }
+      setLoginFeedback("Palavra-passe actualizada. A reabrir a administração…");
+      toast.success("Palavra-passe actualizada.");
+      window.location.assign("/admin");
     } catch (error) {
       console.error("Falha ao actualizar a palavra-passe administrativa.", error);
       setLoginFeedback("Não foi possível actualizar a palavra-passe. Abra novamente o link de recuperação.");
