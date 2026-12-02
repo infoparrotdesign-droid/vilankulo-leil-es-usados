@@ -3,6 +3,7 @@ name: VilaShop - Isolated sale financial trigger test
 on:
   push:
     branches:
+      - vilashop/rebuild-foundation
       - vilashop/fix-sale-financial-trigger
     paths:
       - "supabase/migrations/**"
@@ -50,10 +51,10 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d vilashop_trigger_test -v ON_ERROR_STOP=1 -f supabase/tests/sale-financial-trigger-setup.sql
 
-      - name: Apply only the new trigger migration to disposable database
+      - name: Apply current buyer-side commission migration to disposable database
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d vilashop_trigger_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261126110000_fix_sale_financial_capture_trigger.sql
+        run: psql -h localhost -U postgres -d vilashop_trigger_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261202090000_add_commission_to_buyer_total.sql
 
       - name: Assert sale creation and private financial capture
         env:
