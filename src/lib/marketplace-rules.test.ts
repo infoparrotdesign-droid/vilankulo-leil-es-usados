@@ -54,27 +54,27 @@ describe("VilaShop listing photo file types", () => {
 });
 
 describe("VilaShop seller price and commission calculations", () => {
-  it("keeps the agreed price as the buyer total and deducts 10% from the seller", () => {
+  it("adds 10% to the buyer total and preserves the seller base price", () => {
     expect(calculateSaleBreakdown(1000)).toEqual({
-      buyerTotal: 1000,
+      buyerTotal: 1100,
       commission: 100,
-      sellerNet: 900,
+      sellerNet: 1000,
     });
   });
 
-  it("rounds commission to cents before calculating the seller net", () => {
+  it("rounds the added commission to cents and preserves the seller net", () => {
     expect(calculateSaleBreakdown(99.99)).toEqual({
-      buyerTotal: 99.99,
+      buyerTotal: 109.99,
       commission: 10,
-      sellerNet: 89.99,
+      sellerNet: 99.99,
     });
   });
 
   it("supports an explicitly supplied commission rate", () => {
     expect(calculateSaleBreakdown(1000, 0.05)).toEqual({
-      buyerTotal: 1000,
+      buyerTotal: 1050,
       commission: 50,
-      sellerNet: 950,
+      sellerNet: 1000,
     });
   });
 
@@ -88,10 +88,14 @@ describe("VilaShop seller price and commission calculations", () => {
       }),
   );
 
-  it("rounds the suggested listing price upwards so the seller receives the target net", () => {
+  it("uses the requested seller net as the base price before adding the platform commission", () => {
     const suggested = calculateSuggestedListingPrice(5000);
-    expect(suggested).toBe(5555.56);
-    expect(calculateSaleBreakdown(suggested).sellerNet).toBeGreaterThanOrEqual(5000);
+    expect(suggested).toBe(5000);
+    expect(calculateSaleBreakdown(suggested)).toEqual({
+      buyerTotal: 5500,
+      commission: 500,
+      sellerNet: 5000,
+    });
   });
 
   it("does not suggest a price when the target or commission rate is invalid", () => {
