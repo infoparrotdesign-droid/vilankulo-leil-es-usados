@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, MessageCircle, RefreshCw, Send } from "lucide-react";
+import { AlertTriangle, ArrowLeft, MessageCircle, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { containsExternalContact, CONTACT_SHARING_ERROR } from "@/lib/message-safety";
+import { flagMessageForModeration } from "@/lib/message-moderation";
 
 type Conversation = {
   conversation_id: string;
@@ -126,8 +127,35 @@ function MessagesPage() {
 
   useEffect(() => {
     setMessages([]);
-    if (activeId) void loadMessages(activeId);
+    if (!activeId) return;
+    void loadMessages(activeId);
+    const refresh = window.setInterval(() => {
+      void loadMessages(activeId);
+    }, 8000);
+    return () => window.clearInterval(refresh);
   }, [activeId, loadMessages]);
+
+  async function reportMessage(message: ChatMessage) {
+    if (message.is_mine || !activeId) return;
+    if (!window.confirm("Denunciar esta mensagem à equipa de moderação do VilaShop?")) return;
+    try {
+      const result = await flagMessageForModeration(supabase, {
+        messageId: message.id,
+        conversationId: activeId,
+        category: "other",
+        messageContent: message.body,
+        details: "Denúncia enviada pelo participante através do chat.",
+      });
+      toast.success(
+        result.notificationSent
+          ? "Denúncia enviada. A equipa do VilaShop foi notificada."
+          : "Denúncia registada. A notificação por email ainda não está configurada.",
+      );
+    } catch (error) {
+      console.error("Could not report chat message", error);
+      toast.error("Não foi possível denunciar a mensagem. Tente novamente.");
+    }
+  }
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -292,6 +320,17 @@ function MessagesPage() {
                         >
                           {new Date(message.created_at).toLocaleString("pt-MZ")}
                         </p>
+                        {!message.is_mine && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="mt-1 h-7 px-2 text-xs"
+                            onClick={() => void reportMessage(message)}
+                          >
+                            <AlertTriangle className="mr-1 size-3" /> Denunciar
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))
