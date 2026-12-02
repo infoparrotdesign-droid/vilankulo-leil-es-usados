@@ -6,7 +6,7 @@ on:
     branches:
       - vilashop/rebuild-foundation
     paths:
-      - "supabase/migrations/20261126110000_fix_sale_financial_capture_trigger.sql"
+      - "supabase/migrations/20261202090000_add_commission_to_buyer_total.sql"
       - "supabase/migrations/20261126140000_vilashop_manual_wallet_payments.sql"
       - "supabase/tests/manual-wallet-payments-*.sql"
       - ".github/workflows/vilashop-manual-wallet-payments-test.yml"
@@ -51,7 +51,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d vilashop_wallet_test -v ON_ERROR_STOP=1 -f supabase/tests/manual-wallet-payments-setup.sql
-      - name: Apply financial trigger migration
+      - name: Apply current buyer-side commission migration
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d vilashop_wallet_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261126110000_fix_sale_financial_capture_trigger.sql
