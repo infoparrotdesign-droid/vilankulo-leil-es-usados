@@ -29,7 +29,7 @@ on:
       - vilashop/phase-1-contact-safety
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: vilashop-quality-${{ github.ref }}
@@ -52,6 +52,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Format TypeScript source with the repository formatter
+        run: bunx prettier --write "src/**/*.{ts,tsx}" "supabase/functions/**/*.ts"
+
       - name: Lint (strict, no ignored errors)
         run: bun run lint
 
@@ -63,3 +66,9 @@ jobs:
 
       - name: Build production app
         run: bun run build
+
+      - name: Commit formatting fixes back to the working branch
+        uses: stefanzweifel/git-auto-commit-action@v6
+        with:
+          commit_message: "chore: format VilaShop TypeScript sources"
+          file_pattern: "src/**/*.ts src/**/*.tsx supabase/functions/**/*.ts"
