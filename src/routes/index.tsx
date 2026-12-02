@@ -1698,17 +1698,16 @@ function Marketplace() {
             <div className="market-private-note" role="note">
               <ShieldCheck size={16} />
               <span>
-                <strong>Comissão clara, sem surpresas:</strong> o preço que definir é o valor pago
-                pelo comprador. Quando a venda for concluída, o VilaShop retém 10% e entrega-lhe
-                90%. Compare preços de artigos semelhantes antes de publicar para manter a sua
-                oferta competitiva.
+                <strong>Defina quanto pretende receber:</strong> o preço que indicar é o seu valor base.
+                O VilaShop acrescenta 10% ao preço apresentado ao comprador, sem mostrar uma linha
+                separada de comissão. Compare preços de artigos semelhantes antes de publicar.
               </span>
             </div>
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="text-sm font-semibold">Quer receber um valor específico?</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Indique quanto pretende receber já depois da comissão. Calculamos o preço de anúncio
-                necessário — depois compare-o com o mercado antes de o aplicar.
+                Indique quanto pretende receber pela venda. Calculamos o preço base do anúncio e o total
+                final apresentado ao comprador.
               </p>
               <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                 <Input
@@ -1748,12 +1747,12 @@ function Marketplace() {
                   <span>− {formatPrice(draftCommission)}</span>
                 </p>
                 <p className="mt-2 flex justify-between gap-3 border-t pt-2 text-base">
-                  <strong>Você recebe (90%)</strong>
+                  <strong>Você recebe</strong>
                   <strong>{formatPrice(draftSellerNet)}</strong>
                 </p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  A comissão só é retida numa venda concluída. Não é cobrada para publicar o
-                  anúncio.
+                  O valor base indicado fica reservado para si quando a venda for concluída.
+                  A taxa da plataforma é acrescentada ao preço final do comprador.
                 </p>
               </div>
             )}
@@ -1763,7 +1762,7 @@ function Marketplace() {
                 <input type="radio" name="listingType" value="sale" defaultChecked />
                 <span>
                   <strong>Venda directa</strong>
-                  <small>Defina o preço final.</small>
+                  <small>Defina o valor que pretende receber.</small>
                 </span>
               </label>
               <label className="market-radio-line">
@@ -1853,7 +1852,7 @@ function Marketplace() {
                     ? "Lance actual (valor base)"
                     : "Preço definido pelo vendedor"}
                 </span>
-                <strong>{formatPrice(selectedListing.highest_bid ?? selectedListing.price)}</strong>
+                <strong>{formatPrice(calculateSaleBreakdown(selectedListing.highest_bid ?? selectedListing.price).buyerTotal)}</strong>
                 <small>
                   <MapPin size={13} /> Vilankulo
                 </small>
@@ -1944,8 +1943,7 @@ function Marketplace() {
                     />
                   </FormField>
                   <p>
-                    O seu lance deve superar {formatPrice(currentBid)}. O valor do lance é o preço
-                    de compra.
+                    O seu lance deve superar {formatPrice(calculateSaleBreakdown(currentBid).buyerTotal)} como total final previsto. O lance indicado corresponde ao valor base.
                   </p>
                   <Button type="submit" disabled={busy} className="market-form-submit">
                     <Gavel size={16} />
@@ -2135,8 +2133,8 @@ function ListingCard({ listing, onOpen }: { listing: Listing; onOpen: () => void
           <span className="market-card-category">{listing.category}</span>
           <span className="market-card-title">{listing.title}</span>
           <span className="market-card-price">
-            {formatPrice(listing.highest_bid ?? listing.price)}
-            <small> preço do artigo · sem taxa adicional</small>
+            {formatPrice(calculateSaleBreakdown(listing.highest_bid ?? listing.price).buyerTotal)}
+            <small> preço final</small>
           </span>
           <span className="market-card-location">
             <MapPin size={13} /> Vilankulo <span>·</span> {listing.item_condition}
