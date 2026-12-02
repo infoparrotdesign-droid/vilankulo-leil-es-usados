@@ -38,9 +38,18 @@ end $$;
 select public.create_marketplace_sale_with_payment(
  '40000000-0000-4000-8000-000000000004','in_person','M-Pesa',null
 );
-do $$ begin
+do $ begin
   if not public.test_marketplace_sale_state('40000000-0000-4000-8000-000000000004',auth.uid(),'awaiting_payment','M-Pesa') then
     raise exception 'FAIL: M-Pesa checkout did not create expected sale';
+  end if;
+  if not exists (
+    select 1 from public.marketplace_sale_financials f
+    join public.marketplace_sales s on s.id=f.sale_id
+    where s.listing_id='40000000-0000-4000-8000-000000000004'
+      and f.buyer_total_amount=1100.00
+      and f.seller_net_amount=1000.00
+  ) then
+    raise exception 'FAIL: checkout did not add the 10% commission to buyer total and preserve seller base';
   end if;
   begin
     perform public.create_marketplace_sale_with_payment(
