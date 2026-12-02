@@ -1,0 +1,74 @@
+name: VilaShop - Quality checks
+# Re-run complete quality checks for the latest moderation validation batch
+# Includes the GitHub-only Gmail moderation integration branch
+# Revalidate the delivery-lease and isolated mailer-token hardening batch
+# Recheck payload guards, bounded Gmail calls and verified delivery-state writes
+
+on:
+  push:
+    branches:
+      - vilashop/rebuild-foundation
+      - vilashop/phase-1-contact-safety
+      - vilashop/gmail-message-moderation
+    paths:
+      - "src/**"
+      - "supabase/**"
+      - "docs/**"
+      - ".env"
+      - ".env.example"
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "vitest.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/vilashop-quality.yml"
+  pull_request:
+    branches:
+      - main
+      - vilashop/rebuild-foundation
+      - vilashop/phase-1-contact-safety
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vilashop-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, tests and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Format TypeScript source with the repository formatter
+        run: bunx prettier --write "src/**/*.{ts,tsx}" "supabase/functions/**/*.ts"
+
+      - name: Lint (strict, no ignored errors)
+        run: bun run lint
+
+      - name: Strict lint for VilaShop safety and moderation helpers
+        run: bunx eslint src/lib/message-safety.ts src/lib/message-safety.test.ts src/lib/message-moderation.ts src/lib/message-moderation.test.ts
+
+      - name: Run tests
+        run: bun run test
+
+      - name: Build production app
+        run: bun run build
+
+      - name: Commit formatting fixes back to the working branch
+        uses: stefanzweifel/git-auto-commit-action@v6
+        with:
+          commit_message: "chore: format VilaShop TypeScript sources"
+          file_pattern: "src/**/*.ts src/**/*.tsx supabase/functions/**/*.ts"
