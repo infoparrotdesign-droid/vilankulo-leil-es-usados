@@ -6,6 +6,9 @@ on:
       - vilashop/rebuild-foundation
     paths:
       - "supabase/migrations/20261126120000_vilashop_internal_messaging.sql"
+      - "src/routes/mensagens.tsx"
+      - "src/lib/message-moderation.ts"
+      - "supabase/functions/flag-message/**"
       - "supabase/tests/internal-messaging-setup.sql"
       - "supabase/tests/internal-messaging.test.sql"
       - ".github/workflows/vilashop-internal-messaging-test.yml"
