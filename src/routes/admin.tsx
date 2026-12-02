@@ -70,6 +70,9 @@ export const Route = createFileRoute("/admin")({
 function AdminPage() {
   const [email, setEmail] = useState(VILASHOP_ADMIN_EMAIL);
   const [password, setPassword] = useState("");
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -299,7 +302,14 @@ function AdminPage() {
   );
 
   useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setRecoveryMode(true);
+        setLoginFeedback("Defina uma nova palavra-passe para a administração.");
+      }
+    });
     void verifyAdmin();
+    return () => data.subscription.unsubscribe();
   }, [verifyAdmin]);
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -329,7 +339,7 @@ function AdminPage() {
           message: error?.message ?? "Missing authenticated session",
         });
         setLoginFeedback(
-          "Não foi possível entrar. Verifique o email e a palavra-passe ou utilize a recuperação de palavra-passe.",
+          "Não foi possível entrar. Verifique o email e a palavra-passe ou utilize o botão de recuperação abaixo.",
         );
         toast.error("Credenciais inválidas ou acesso indisponível.");
         return;
@@ -344,6 +354,60 @@ function AdminPage() {
     } catch (error) {
       console.error("Falha ao iniciar sessão administrativa.", error);
       setLoginFeedback("Não foi possível contactar o serviço de autenticação. Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function requestPasswordRecovery() {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isVilaShopAdminEmail(normalizedEmail)) {
+      setLoginFeedback(`A recuperação só está disponível para ${VILASHOP_ADMIN_EMAIL}.`);
+      return;
+    }
+    setBusy(true);
+    setLoginFeedback(null);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: `${window.location.origin}/admin?recovery=1`,
+      });
+      if (error) throw error;
+      setLoginFeedback("Enviámos um link de recuperação para o email administrativo. Abra-o neste navegador para definir uma nova palavra-passe.");
+      toast.success("Pedido de recuperação enviado.");
+    } catch (error) {
+      console.error("Falha ao solicitar recuperação da palavra-passe administrativa.", error);
+      setLoginFeedback("Não foi possível enviar o link de recuperação. Confirme a configuração de URLs do Supabase.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitNewPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setLoginFeedback("A nova palavra-passe deve ter pelo menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setLoginFeedback("As palavras-passe não coincidem.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setRecoveryMode(false);
+      setLoginFeedback("Palavra-passe actualizada. A validar o acesso administrativo…");
+      const authorized = await verifyAdmin();
+      if (authorized) {
+        setLoginFeedback(null);
+        toast.success("Palavra-passe actualizada e acesso administrativo confirmado.");
+      }
+    } catch (error) {
+      console.error("Falha ao actualizar a palavra-passe administrativa.", error);
+      setLoginFeedback("Não foi possível actualizar a palavra-passe. Abra novamente o link de recuperação.");
     } finally {
       setBusy(false);
     }
@@ -388,35 +452,78 @@ function AdminPage() {
               {loginFeedback}
             </p>
           )}
-          <form className="mt-6 grid gap-4" onSubmit={submitLogin}>
-            <div className="grid gap-2">
-              <Label htmlFor="admin-email">Email administrativo</Label>
-              <Input
-                id="admin-email"
-                type="email"
-                autoComplete="username"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="info.parrotdesign@gmail.com"
-                required
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="admin-password">Palavra-passe</Label>
-              <Input
-                id="admin-password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Introduza a sua palavra-passe"
-                required
-              />
-            </div>
-            <Button type="submit" disabled={busy} className="w-full">
-              {busy ? "A verificar…" : "Entrar na administração"}
-            </Button>
-          </form>
+          {recoveryMode ? (
+            <form className="mt-6 grid gap-4" onSubmit={submitNewPassword}>
+              <div className="grid gap-2">
+                <Label htmlFor="admin-new-password">Nova palavra-passe</Label>
+                <Input
+                  id="admin-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="admin-confirm-password">Confirmar nova palavra-passe</Label>
+                <Input
+                  id="admin-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={confirmNewPassword}
+                  onChange={(event) => setConfirmNewPassword(event.target.value)}
+                  required
+                />
+              </div>
+              <Button type="submit" disabled={busy} className="w-full">
+                {busy ? "A actualizar…" : "Guardar nova palavra-passe"}
+              </Button>
+            </form>
+          ) : (
+            <>
+              <form className="mt-6 grid gap-4" onSubmit={submitLogin}>
+                <div className="grid gap-2">
+                  <Label htmlFor="admin-email">Email administrativo</Label>
+                  <Input
+                    id="admin-email"
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="info.parrotdesign@gmail.com"
+                    required
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="admin-password">Palavra-passe</Label>
+                  <Input
+                    id="admin-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Introduza a sua palavra-passe"
+                    required
+                  />
+                </div>
+                <Button type="submit" disabled={busy} className="w-full">
+                  {busy ? "A verificar…" : "Entrar na administração"}
+                </Button>
+              </form>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                className="mt-3 w-full"
+                onClick={() => void requestPasswordRecovery()}
+              >
+                Recuperar palavra-passe
+              </Button>
+            </>
+          )}
           <Link
             to="/"
             className="mt-5 inline-flex text-sm text-muted-foreground hover:text-foreground"
