@@ -636,7 +636,8 @@ function AccountPage() {
                     {sale.buyer_id === userId ? "Total a pagar" : "Valor da venda"}:{" "}
                     <strong>
                       {(sale.buyer_id === userId
-                        ? (buyerSaleTotals[sale.id] ?? calculateSaleBreakdown(sale.agreed_price).buyerTotal)
+                        ? (buyerSaleTotals[sale.id] ??
+                          calculateSaleBreakdown(sale.agreed_price).buyerTotal)
                         : sale.agreed_price
                       ).toLocaleString("pt-MZ")}{" "}
                       MT
