@@ -1743,8 +1743,8 @@ function Marketplace() {
                   <strong>{formatPrice(draftBuyerTotal)}</strong>
                 </p>
                 <p className="mt-1 flex justify-between gap-3 text-muted-foreground">
-                  <span>Comissão VilaShop (10%)</span>
-                  <span>− {formatPrice(draftCommission)}</span>
+                  <span>Comissão VilaShop (10%, acrescentada)</span>
+                  <span>+ {formatPrice(draftCommission)}</span>
                 </p>
                 <p className="mt-2 flex justify-between gap-3 border-t pt-2 text-base">
                   <strong>Você recebe</strong>
