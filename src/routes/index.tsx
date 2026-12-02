@@ -1857,7 +1857,7 @@ function Marketplace() {
                   <MapPin size={13} /> Vilankulo
                 </small>
                 <p className="mt-2 text-sm font-semibold">
-                  Total a pagar: {formatPrice(selectedListing.highest_bid ?? selectedListing.price)}
+                  Total a pagar: {formatPrice(calculateSaleBreakdown(selectedListing.highest_bid ?? selectedListing.price).buyerTotal)}
                 </p>
               </div>
               <div className="rounded-xl border bg-muted/40 p-3 text-sm">
