@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
+import { calculateSaleBreakdown } from "@/lib/marketplace-rules";
 import { containsExternalContact, CONTACT_SHARING_ERROR } from "@/lib/message-safety";
 
 type ApiError = { message: string };
@@ -120,6 +121,7 @@ function AccountPage() {
       setFollows([]);
       setOffers([]);
       setSales([]);
+      setBuyerSaleTotals({});
       setLoading(false);
       return;
     }
@@ -634,7 +636,7 @@ function AccountPage() {
                     {sale.buyer_id === userId ? "Total a pagar" : "Valor da venda"}:{" "}
                     <strong>
                       {(sale.buyer_id === userId
-                        ? (buyerSaleTotals[sale.id] ?? sale.agreed_price)
+                        ? (buyerSaleTotals[sale.id] ?? calculateSaleBreakdown(sale.agreed_price).buyerTotal)
                         : sale.agreed_price
                       ).toLocaleString("pt-MZ")}{" "}
                       MT
