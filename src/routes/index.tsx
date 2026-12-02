@@ -1698,16 +1698,16 @@ function Marketplace() {
             <div className="market-private-note" role="note">
               <ShieldCheck size={16} />
               <span>
-                <strong>Defina quanto pretende receber:</strong> o preço que indicar é o seu valor base.
-                O VilaShop acrescenta 10% ao preço apresentado ao comprador, sem mostrar uma linha
-                separada de comissão. Compare preços de artigos semelhantes antes de publicar.
+                <strong>Defina quanto pretende receber:</strong> o preço que indicar é o seu valor
+                base. O VilaShop acrescenta 10% ao preço apresentado ao comprador, sem mostrar uma
+                linha separada de comissão. Compare preços de artigos semelhantes antes de publicar.
               </span>
             </div>
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="text-sm font-semibold">Quer receber um valor específico?</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Indique quanto pretende receber pela venda. Calculamos o preço base do anúncio e o total
-                final apresentado ao comprador.
+                Indique quanto pretende receber pela venda. Calculamos o preço base do anúncio e o
+                total final apresentado ao comprador.
               </p>
               <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                 <Input
@@ -1751,8 +1751,8 @@ function Marketplace() {
                   <strong>{formatPrice(draftSellerNet)}</strong>
                 </p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  O valor base indicado fica reservado para si quando a venda for concluída.
-                  A taxa da plataforma é acrescentada ao preço final do comprador.
+                  O valor base indicado fica reservado para si quando a venda for concluída. A taxa
+                  da plataforma é acrescentada ao preço final do comprador.
                 </p>
               </div>
             )}
@@ -1852,12 +1852,21 @@ function Marketplace() {
                     ? "Lance actual (valor base)"
                     : "Preço definido pelo vendedor"}
                 </span>
-                <strong>{formatPrice(calculateSaleBreakdown(selectedListing.highest_bid ?? selectedListing.price).buyerTotal)}</strong>
+                <strong>
+                  {formatPrice(
+                    calculateSaleBreakdown(selectedListing.highest_bid ?? selectedListing.price)
+                      .buyerTotal,
+                  )}
+                </strong>
                 <small>
                   <MapPin size={13} /> Vilankulo
                 </small>
                 <p className="mt-2 text-sm font-semibold">
-                  Total a pagar: {formatPrice(calculateSaleBreakdown(selectedListing.highest_bid ?? selectedListing.price).buyerTotal)}
+                  Total a pagar:{" "}
+                  {formatPrice(
+                    calculateSaleBreakdown(selectedListing.highest_bid ?? selectedListing.price)
+                      .buyerTotal,
+                  )}
                 </p>
               </div>
               <div className="rounded-xl border bg-muted/40 p-3 text-sm">
@@ -1943,7 +1952,9 @@ function Marketplace() {
                     />
                   </FormField>
                   <p>
-                    O seu lance deve superar {formatPrice(calculateSaleBreakdown(currentBid).buyerTotal)} como total final previsto. O lance indicado corresponde ao valor base.
+                    O seu lance deve superar{" "}
+                    {formatPrice(calculateSaleBreakdown(currentBid).buyerTotal)} como total final
+                    previsto. O lance indicado corresponde ao valor base.
                   </p>
                   <Button type="submit" disabled={busy} className="market-form-submit">
                     <Gavel size={16} />

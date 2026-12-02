@@ -243,7 +243,9 @@ function AdminPage() {
           global: {
             fetch: (input, init) => {
               const headers = new Headers(
-                typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined,
+                typeof Request !== "undefined" && input instanceof Request
+                  ? input.headers
+                  : undefined,
               );
               if (init?.headers) {
                 new Headers(init.headers).forEach((value, key) => headers.set(key, value));
@@ -347,7 +349,6 @@ function AdminPage() {
     }
   }
 
-
   if (checking) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background p-6">
@@ -379,7 +380,11 @@ function AdminPage() {
             </p>
           )}
           {loginFeedback && (
-            <p role="status" aria-live="polite" className="mt-4 rounded-lg border bg-muted p-3 text-sm text-foreground">
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-4 rounded-lg border bg-muted p-3 text-sm text-foreground"
+            >
               {loginFeedback}
             </p>
           )}

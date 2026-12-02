@@ -184,9 +184,9 @@ function AccountPage() {
     } else {
       setBuyerSaleTotals(
         Object.fromEntries(
-          ((buyerTotalsResult.data ?? []) as Array<{ sale_id: string; buyer_total_amount: number }>).map(
-            (item) => [item.sale_id, Number(item.buyer_total_amount)],
-          ),
+          (
+            (buyerTotalsResult.data ?? []) as Array<{ sale_id: string; buyer_total_amount: number }>
+          ).map((item) => [item.sale_id, Number(item.buyer_total_amount)]),
         ),
       );
     }
@@ -632,10 +632,13 @@ function AccountPage() {
                 <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                   <p>
                     {sale.buyer_id === userId ? "Total a pagar" : "Valor da venda"}:{" "}
-                    <strong>{(sale.buyer_id === userId
-                        ? buyerSaleTotals[sale.id] ?? sale.agreed_price
+                    <strong>
+                      {(sale.buyer_id === userId
+                        ? (buyerSaleTotals[sale.id] ?? sale.agreed_price)
                         : sale.agreed_price
-                      ).toLocaleString("pt-MZ")} MT</strong>
+                      ).toLocaleString("pt-MZ")}{" "}
+                      MT
+                    </strong>
                   </p>
                   {sale.seller_id === userId && sellerFinancials[sale.id] && (
                     <>
