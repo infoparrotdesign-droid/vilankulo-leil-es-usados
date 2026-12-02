@@ -379,11 +379,15 @@ function AdminPage() {
         redirectTo: `${window.location.origin}/admin?recovery=1`,
       });
       if (error) throw error;
-      setLoginFeedback("Enviámos um link de recuperação para o email administrativo. Abra-o neste navegador para definir uma nova palavra-passe.");
+      setLoginFeedback(
+        "Enviámos um link de recuperação para o email administrativo. Abra-o neste navegador para definir uma nova palavra-passe.",
+      );
       toast.success("Pedido de recuperação enviado.");
     } catch (error) {
       console.error("Falha ao solicitar recuperação da palavra-passe administrativa.", error);
-      setLoginFeedback("Não foi possível enviar o link de recuperação. Confirme a configuração de URLs do Supabase.");
+      setLoginFeedback(
+        "Não foi possível enviar o link de recuperação. Confirme a configuração de URLs do Supabase.",
+      );
     } finally {
       setBusy(false);
     }
@@ -411,7 +415,9 @@ function AdminPage() {
       window.location.assign("/admin");
     } catch (error) {
       console.error("Falha ao actualizar a palavra-passe administrativa.", error);
-      setLoginFeedback("Não foi possível actualizar a palavra-passe. Abra novamente o link de recuperação.");
+      setLoginFeedback(
+        "Não foi possível actualizar a palavra-passe. Abra novamente o link de recuperação.",
+      );
     } finally {
       setBusy(false);
     }
