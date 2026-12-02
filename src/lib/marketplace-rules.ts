@@ -63,14 +63,14 @@ export type SaleBreakdown = {
   sellerNet: number;
 };
 
-/** Calculates the 10% seller-side commission without changing the buyer's agreed price. */
+/** Adds the private 10% platform commission to the seller's base price. */
 export function calculateSaleBreakdown(
-  listingPrice: number,
+  sellerBasePrice: number,
   commissionRate = DEFAULT_COMMISSION_RATE,
 ): SaleBreakdown {
   if (
-    !Number.isFinite(listingPrice) ||
-    listingPrice <= 0 ||
+    !Number.isFinite(sellerBasePrice) ||
+    sellerBasePrice <= 0 ||
     !Number.isFinite(commissionRate) ||
     commissionRate < 0 ||
     commissionRate >= 1
@@ -78,16 +78,16 @@ export function calculateSaleBreakdown(
     return { buyerTotal: 0, commission: 0, sellerNet: 0 };
   }
 
-  const buyerTotal = Math.round((listingPrice + Number.EPSILON) * 100) / 100;
-  const commission = Math.round((buyerTotal * commissionRate + Number.EPSILON) * 100) / 100;
+  const sellerNet = Math.round((sellerBasePrice + Number.EPSILON) * 100) / 100;
+  const commission = Math.round((sellerNet * commissionRate + Number.EPSILON) * 100) / 100;
   return {
-    buyerTotal,
+    buyerTotal: Math.round((sellerNet + commission + Number.EPSILON) * 100) / 100,
     commission,
-    sellerNet: Math.round((buyerTotal - commission + Number.EPSILON) * 100) / 100,
+    sellerNet,
   };
 }
 
-/** Returns the smallest cent-rounded listing price that leaves the requested net after commission. */
+/** The entered listing price is the amount the seller wants to receive before platform markup. */
 export function calculateSuggestedListingPrice(
   desiredSellerNet: number,
   commissionRate = DEFAULT_COMMISSION_RATE,
@@ -102,7 +102,7 @@ export function calculateSuggestedListingPrice(
     return 0;
   }
 
-  return Math.ceil((desiredSellerNet / (1 - commissionRate)) * 100 - Number.EPSILON) / 100;
+  return Math.ceil((desiredSellerNet + Number.EPSILON) * 100) / 100;
 }
 
 /** Normalizes Portuguese marketplace text for forgiving, accent-insensitive search. */
