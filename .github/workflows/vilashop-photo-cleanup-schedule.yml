@@ -1,0 +1,51 @@
+name: VilaShop - Scheduled listing photo retention
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vilashop-photo-retention
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Remove only listing photos due after 72 hours
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: ibwasunbdqplanwhnexf
+    steps:
+      - name: Validate protected deployment access
+        shell: bash
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing production environment secret SUPABASE_ACCESS_TOKEN"; exit 1; }
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.3.0
+
+      - name: Create a one-run cleanup token in Supabase
+        shell: bash
+        run: |
+          CLEANUP_TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$CLEANUP_TOKEN"
+          supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_ID" "VILASHOP_CLEANUP_TOKEN=$CLEANUP_TOKEN"
+          echo "CLEANUP_TOKEN=$CLEANUP_TOKEN" >> "$GITHUB_ENV"
+
+      - name: Run due-photo cleanup
+        shell: bash
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "x-vilashop-cleanup-token: $CLEANUP_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data '{}' \
+            "https://ibwasunbdqplanwhnexf.supabase.co/functions/v1/cleanup-listing-photos"
