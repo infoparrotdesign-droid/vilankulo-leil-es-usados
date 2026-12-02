@@ -89,6 +89,7 @@ function AccountPage() {
   const [follows, setFollows] = useState<Follow[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [buyerSaleTotals, setBuyerSaleTotals] = useState<Record<string, number>>({});
   // Commission breakdown is fetched only for the authenticated seller, never for buyers.
   const [sellerFinancials, setSellerFinancials] = useState<
     Record<
@@ -131,6 +132,7 @@ function AccountPage() {
       saleResult,
       sellerFinanceResult,
       payoutDetailsResult,
+      buyerTotalsResult,
     ] = await Promise.all([
       db
         .from("notifications")
@@ -161,6 +163,7 @@ function AccountPage() {
         .limit(100),
       db.rpc("get_my_seller_sale_financials"),
       db.rpc("get_my_seller_payout_details"),
+      db.rpc("get_my_buyer_sale_totals"),
     ]);
 
     if (noticeResult.error)
@@ -175,6 +178,18 @@ function AccountPage() {
     setFollows((followResult.data ?? []) as Follow[]);
     setOffers((offerResult.data ?? []) as Offer[]);
     setSales((saleResult.data ?? []) as Sale[]);
+    if (buyerTotalsResult.error) {
+      toast.error("Não foi possível carregar o total final das suas compras.");
+      setBuyerSaleTotals({});
+    } else {
+      setBuyerSaleTotals(
+        Object.fromEntries(
+          ((buyerTotalsResult.data ?? []) as Array<{ sale_id: string; buyer_total_amount: number }>).map(
+            (item) => [item.sale_id, Number(item.buyer_total_amount)],
+          ),
+        ),
+      );
+    }
     const payoutDetails = (payoutDetailsResult.data ?? []) as Array<{
       emola_number: string;
       account_holder: string;
@@ -617,7 +632,10 @@ function AccountPage() {
                 <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                   <p>
                     {sale.buyer_id === userId ? "Total a pagar" : "Valor da venda"}:{" "}
-                    <strong>{sale.agreed_price.toLocaleString("pt-MZ")} MT</strong>
+                    <strong>{(sale.buyer_id === userId
+                        ? buyerSaleTotals[sale.id] ?? sale.agreed_price
+                        : sale.agreed_price
+                      ).toLocaleString("pt-MZ")} MT</strong>
                   </p>
                   {sale.seller_id === userId && sellerFinancials[sale.id] && (
                     <>
